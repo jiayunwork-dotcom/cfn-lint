@@ -32,6 +32,9 @@
       "type": "string"
      },
      "type": "array"
+    },
+    "sqs_redrive_key_audit": {
+     "type": "boolean"
     }
    },
    "type": "object"

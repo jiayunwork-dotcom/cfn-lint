@@ -140,6 +140,10 @@
    },
    "type": "array"
   },
+  "sqs_redrive_key_audit": {
+   "description": "Audit SQS dead-letter queue redrive policies for KmsMasterKeyId consistency",
+   "type": "boolean"
+  },
   "template_parameters": {
    "items": {
     "patternProperties": {

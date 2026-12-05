@@ -6,13 +6,18 @@ SPDX-License-Identifier: MIT-0
 from __future__ import annotations
 
 from collections import deque
-from typing import Any, Iterator
+from typing import TYPE_CHECKING, Any, Iterator
 
 import cfnlint.data.schemas.extensions.aws_sqs_queue
+from cfnlint.context.parameters import ParameterSet
 from cfnlint.helpers import bool_compare, is_function
 from cfnlint.jsonschema import ValidationError, ValidationResult, Validator
 from cfnlint.rules.helpers import get_value_from_path
+from cfnlint.rules.helpers.sqs_redrive_audit import SqsRedriveAuditor
 from cfnlint.rules.jsonschema.CfnLintJsonSchema import CfnLintJsonSchema, SchemaDetails
+
+if TYPE_CHECKING:
+    from cfnlint.config import ConfigMixIn
 
 
 class QueueDLQ(CfnLintJsonSchema):
@@ -36,6 +41,14 @@ class QueueDLQ(CfnLintJsonSchema):
             ),
             all_matches=True,
         )
+        self._sqs_redrive_key_audit = False
+        self._parameter_sets: list[ParameterSet] = []
+
+    def configure_run(self, config: "ConfigMixIn") -> None:
+        self._sqs_redrive_key_audit = bool(
+            getattr(config, "sqs_redrive_key_audit", False)
+        )
+        self._parameter_sets = list(getattr(config, "parameters", None) or [])
 
     def _is_fifo_queue(
         self, validator: Validator, instance: Any
@@ -55,9 +68,35 @@ class QueueDLQ(CfnLintJsonSchema):
                 queue_type_validator,
             )
 
+    def _validate_audit(self, validator: Validator, instance: Any) -> ValidationResult:
+        """Compare FifoQueue only for queues present in the same group of
+        parameter values.  A missing FifoQueue defaults to false."""
+        path = validator.context.path.path
+        if len(path) < 2 or path[0] != "Resources":
+            return
+        source = path[1]
+        auditor = SqsRedriveAuditor(validator.cfn, self._parameter_sets)
+        for edge in auditor.edges():
+            if edge.source != source:
+                continue
+            result = auditor.audit_edge(edge)
+            mismatch = result.fifo_mismatch
+            if mismatch is None:
+                continue
+            yield ValidationError(
+                f"Source queue type {mismatch.source_fifo!r} does not "
+                f"match destination queue type {mismatch.target_fifo!r}",
+                rule=self,
+                path=deque(["RedrivePolicy", "deadLetterTargetArn"]),
+            )
+
     def validate(
         self, validator: Validator, _: Any, instance: Any, schema: dict[str, Any]
     ) -> ValidationResult:
+        if self._sqs_redrive_key_audit:
+            yield from self._validate_audit(validator, instance)
+            return
+
         for queue_type, queue_type_validator in self._is_fifo_queue(
             validator=validator,
             instance=instance,

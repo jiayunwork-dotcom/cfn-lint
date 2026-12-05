@@ -133,6 +133,7 @@ class Rules(TypedRules):
             rule.configure(
                 config.configure_rules.get(rule_id, None), config.include_experimental
             )
+            rule.configure_run(config)
             rule.initialize(cfn)
             if self.is_rule_enabled(rule_id, config):
                 enabled_rule_ids.add(rule_id)

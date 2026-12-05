@@ -557,6 +557,16 @@ class CliArgs:
             action="store_true",
         )
         standard.add_argument(
+            "--sqs-redrive-key-audit",
+            dest="sqs_redrive_key_audit",
+            help=(
+                "Audit SQS dead-letter queue redrive policies to verify that "
+                "source and dead-letter queues use the same KmsMasterKeyId "
+                "across parameter and condition combinations"
+            ),
+            action="store_true",
+        )
+        standard.add_argument(
             "-x",
             "--configure-rule",
             dest="configure_rules",
@@ -679,6 +689,7 @@ class TemplateArgs:
                     "parameters": list,
                     "parameter_files": list,
                     "regions": list,
+                    "sqs_redrive_key_audit": bool,
                 }.items():
                     if key in configs:
                         if isinstance(configs[key], value):
@@ -705,6 +716,7 @@ class ManualArgs(TypedDict, total=False):
     parameters: list[ParameterSet]
     regions: list
     registry_schemas: list[str]
+    sqs_redrive_key_audit: bool
     template_parameters: list[dict[str, Any]]
     templates: list[str]
 
@@ -772,6 +784,7 @@ class ConfigMixIn(TemplateArgs, CliArgs, ConfigFileArgs):
                 "patch_specs": self.patch_specs,
                 "regions": self.regions,
                 "registry_schemas": self.registry_schemas,
+                "sqs_redrive_key_audit": self.sqs_redrive_key_audit,
                 "templates": self.templates,
             }
         )
@@ -793,6 +806,7 @@ class ConfigMixIn(TemplateArgs, CliArgs, ConfigFileArgs):
             "regions",
             "parameter_files",
             "parameters",
+            "sqs_redrive_key_audit",
             "templates",
         ]:
             if getattr(self, key) != getattr(value, key):
@@ -904,6 +918,10 @@ class ConfigMixIn(TemplateArgs, CliArgs, ConfigFileArgs):
     @property
     def include_experimental(self):
         return self._get_argument_value("include_experimental", True, True)
+
+    @property
+    def sqs_redrive_key_audit(self):
+        return self._get_argument_value("sqs_redrive_key_audit", True, True)
 
     @property
     def regions(self):

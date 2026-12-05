@@ -59,6 +59,33 @@ class TestArgsParser(BaseTestCase):
         config = cfnlint.config.CliArgs(["-t", "template1.yaml"])
         self.assertIsNone(config.cli_args.output_file)
 
+    def test_sqs_redrive_key_audit(self):
+        """Test success run"""
+
+        config = cfnlint.config.CliArgs(
+            ["-t", "template1.yaml", "--sqs-redrive-key-audit"]
+        )
+        self.assertEqual(config.cli_args.sqs_redrive_key_audit, True)
+
+        config = cfnlint.config.CliArgs(["-t", "template1.yaml"])
+        self.assertEqual(config.cli_args.sqs_redrive_key_audit, False)
+
+    def test_sqs_redrive_key_audit_config_mixin(self):
+        """Test the ConfigMixIn exposes the audit switch"""
+
+        config = cfnlint.config.ConfigMixIn(
+            ["-t", "template1.yaml", "--sqs-redrive-key-audit"]
+        )
+        self.assertEqual(config.sqs_redrive_key_audit, True)
+
+        config = cfnlint.config.ConfigMixIn(["-t", "template1.yaml"])
+        self.assertEqual(config.sqs_redrive_key_audit, False)
+
+        config = cfnlint.config.ConfigMixIn(
+            ["-t", "template1.yaml"], sqs_redrive_key_audit=True
+        )
+        self.assertEqual(config.sqs_redrive_key_audit, True)
+
     def test_output_file(self):
         """Test success run"""
 

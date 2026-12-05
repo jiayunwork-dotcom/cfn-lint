@@ -7,13 +7,16 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from typing import Any, Iterator, Tuple
+from typing import TYPE_CHECKING, Any, Iterator, Tuple
 
 import cfnlint.helpers
 import cfnlint.rules.custom
 from cfnlint._typing import Path, RuleMatches
 from cfnlint.match import Match
 from cfnlint.template import Template
+
+if TYPE_CHECKING:
+    from cfnlint.config import ConfigMixIn
 
 LOGGER = logging.getLogger(__name__)
 
@@ -265,6 +268,15 @@ class CloudFormationLintRule:
 
     def initialize(self, cfn: Template):
         """Initialize the rule"""
+
+    def configure_run(self, config: "ConfigMixIn") -> None:
+        """Receive the active run configuration.
+
+        Called once per run before the rule is executed so that rules can
+        enable behavior gated on global configuration switches.  The
+        default implementation does nothing which preserves the rule's
+        behavior when the switches are off.
+        """
 
     def is_enabled(
         self,
