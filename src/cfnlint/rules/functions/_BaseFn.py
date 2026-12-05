@@ -10,6 +10,7 @@ from typing import Any, Tuple
 
 from cfnlint.helpers import ToPy, ensure_list, is_function, is_types_compatible
 from cfnlint.jsonschema import ValidationError, ValidationResult, Validator
+from cfnlint.redaction import REDACTED, NoEchoRedactor
 from cfnlint.rules.jsonschema.CfnLintJsonSchema import CfnLintJsonSchema, SchemaDetails
 from cfnlint.schema import OTHER_SCHEMA_MANAGER
 from cfnlint.schema.resolver import RefResolver
@@ -72,6 +73,13 @@ class BaseFn(CfnLintJsonSchema):
             k, v = is_function(instance)
             if k == "Ref":
                 if v in validator.context.parameters:
+                    # Values supplied through --parameters / parameter files
+                    # are appended to the message below.  Never expose the
+                    # resolved value of a protected NoEcho parameter.
+                    redactor = NoEchoRedactor(validator.context)
+                    value_token = (
+                        REDACTED if redactor.is_protected_name(v) else repr(value)
+                    )
                     deployment_files = []
                     for parameter_set in validator.context.parameter_sets:
                         if (
@@ -81,11 +89,11 @@ class BaseFn(CfnLintJsonSchema):
                             if parameter_set.source:
                                 deployment_files.append(parameter_set.source)
                             else:
-                                err.message = f"{err.message} to {value!r}"
+                                err.message = f"{err.message} to {value_token}"
                                 break
                     else:
                         err.message = (
-                            f"{err.message} to {value!r} from {deployment_files!r}"
+                            f"{err.message} to {value_token} from {deployment_files!r}"
                         )
         if self.child_rules[self.resolved_rule]:
             err.rule = self.child_rules[self.resolved_rule]

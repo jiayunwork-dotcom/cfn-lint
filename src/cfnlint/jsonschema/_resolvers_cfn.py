@@ -23,6 +23,7 @@ from cfnlint.helpers import (
 from cfnlint.jsonschema import ValidationError, Validator
 from cfnlint.jsonschema._typing import ResolutionResult
 from cfnlint.jsonschema._utils import equal
+from cfnlint.redaction import NoEchoRedactor
 
 
 def unresolvable(validator: Validator, instance: Any) -> ResolutionResult:
@@ -47,6 +48,10 @@ def find_in_map(validator: Validator, instance: Any) -> ResolutionResult:
         return
     if len(instance) not in [3, 4]:
         return
+
+    # Provenance aware redaction for lookup keys that resolve to a
+    # protected NoEcho parameter value.
+    redactor = NoEchoRedactor(validator.context)
 
     default_value_found = False
     if len(instance) == 4:
@@ -101,7 +106,8 @@ def find_in_map(validator: Validator, instance: Any) -> ResolutionResult:
                         None,
                         map_v,
                         ValidationError(
-                            f"{map_name!r} is not one of {mappings!r}",
+                            f"{redactor.render(map_name, instance[0])} is not one "
+                            f"of {mappings!r}",
                             path=deque([0]),
                         ),
                     )
@@ -198,8 +204,8 @@ def find_in_map(validator: Validator, instance: Any) -> ResolutionResult:
                             None,
                             top_v,
                             ValidationError(
-                                f"{top_level_key!r} is not one of "
-                                f"{top_level_keys!r} for mapping "
+                                f"{redactor.render(top_level_key, instance[1])} is "
+                                f"not one of {top_level_keys!r} for mapping "
                                 f"{map_name!r}",
                                 path=deque([1]),
                             ),
@@ -237,10 +243,10 @@ def find_in_map(validator: Validator, instance: Any) -> ResolutionResult:
                                 None,
                                 second_v,
                                 ValidationError(
-                                    f"{second_level_key!r} is not "
-                                    f"one of {second_level_keys!r} "
-                                    f"for mapping {map_name!r} and "
-                                    f"key {top_level_key!r}",
+                                    f"{redactor.render(second_level_key, instance[2])} "
+                                    f"is not one of {second_level_keys!r} "
+                                    f"for mapping {map_name!r} and key "
+                                    f"{redactor.render(top_level_key, instance[1])}",
                                     path=deque([2]),
                                 ),
                             )

@@ -19,7 +19,6 @@ from cfnlint.context._mappings import Mappings
 from cfnlint.context.conditions._conditions import Conditions
 from cfnlint.context.parameters import ParameterSet
 from cfnlint.helpers import (
-    BOOLEAN_STRINGS_TRUE,
     FUNCTIONS,
     PSEUDOPARAMS,
     REGEX_DYN_REF,
@@ -27,6 +26,7 @@ from cfnlint.helpers import (
     TRANSFORM_LANGUAGE_EXTENSION,
     TRANSFORM_SAM,
 )
+from cfnlint.redaction import is_noecho_enabled
 from cfnlint.schema import PROVIDER_SCHEMA_MANAGER, AttributeDict
 
 if TYPE_CHECKING:
@@ -411,7 +411,7 @@ class Parameter(_Ref):
 
         self.min_value = parameter.get("MinValue")
         self.max_value = parameter.get("MaxValue")
-        if parameter.get("NoEcho") in list(BOOLEAN_STRINGS_TRUE) + [True]:
+        if is_noecho_enabled(parameter.get("NoEcho")):
             self.no_echo = True
 
     def ref(self, region: str = REGION_PRIMARY) -> dict[str, Any]:
