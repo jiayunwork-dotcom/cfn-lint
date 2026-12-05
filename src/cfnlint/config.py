@@ -567,6 +567,20 @@ class CliArgs:
             action="store_true",
         )
         standard.add_argument(
+            "--nested-noecho-root",
+            dest="nested_noecho_root",
+            metavar="DIR",
+            default=None,
+            help=(
+                "Enable E2025/W2025 tracing of NoEcho parameter values carried "
+                "through nested stacks into top-level Outputs. DIR must be an "
+                "existing directory; the top-level template must be a regular "
+                "file whose real path is inside DIR and must not declare "
+                "Transform or Conditions. Violations exit with code 2. When "
+                "omitted, cfn-lint behaves as before."
+            ),
+        )
+        standard.add_argument(
             "-x",
             "--configure-rule",
             dest="configure_rules",
@@ -717,6 +731,7 @@ class ManualArgs(TypedDict, total=False):
     regions: list
     registry_schemas: list[str]
     sqs_redrive_key_audit: bool
+    nested_noecho_root: str
     template_parameters: list[dict[str, Any]]
     templates: list[str]
 
@@ -785,6 +800,7 @@ class ConfigMixIn(TemplateArgs, CliArgs, ConfigFileArgs):
                 "regions": self.regions,
                 "registry_schemas": self.registry_schemas,
                 "sqs_redrive_key_audit": self.sqs_redrive_key_audit,
+                "nested_noecho_root": self.nested_noecho_root,
                 "templates": self.templates,
             }
         )
@@ -807,6 +823,7 @@ class ConfigMixIn(TemplateArgs, CliArgs, ConfigFileArgs):
             "parameter_files",
             "parameters",
             "sqs_redrive_key_audit",
+            "nested_noecho_root",
             "templates",
         ]:
             if getattr(self, key) != getattr(value, key):
@@ -922,6 +939,10 @@ class ConfigMixIn(TemplateArgs, CliArgs, ConfigFileArgs):
     @property
     def sqs_redrive_key_audit(self):
         return self._get_argument_value("sqs_redrive_key_audit", True, True)
+
+    @property
+    def nested_noecho_root(self):
+        return self._get_argument_value("nested_noecho_root", False, True)
 
     @property
     def regions(self):

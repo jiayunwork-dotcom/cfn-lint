@@ -1,0 +1,15 @@
+Parameters:
+  DeepInput:
+    Type: String
+    Description: Passed from the top-level DeepStack instance
+Resources:
+  Level2:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./level2.yaml
+      Parameters:
+        DeepInput: !Ref DeepInput
+Outputs:
+  Level2Out:
+    Description: Re-exports the level-2 stack output
+    Value: !GetAtt Level2.Outputs.DeepOut

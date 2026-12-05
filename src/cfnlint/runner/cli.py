@@ -16,6 +16,7 @@ from cfnlint.config import ConfigMixIn, configure_logging
 from cfnlint.exceptions import CfnLintExitException, UnexpectedRuleException
 from cfnlint.rules import Match, Rules
 from cfnlint.rules.errors import ConfigError
+from cfnlint.rules.helpers.nested_noecho import validate_root_config
 from cfnlint.runner.deployment_file.runner import expand_deployment_files
 from cfnlint.runner.parameter_file.runner import expand_parameter_files
 from cfnlint.runner.template import (
@@ -195,6 +196,27 @@ class Runner:
 
         sys.exit(exit_code)
 
+    def _validate_nested_noecho_root(self) -> None:
+        """Validate the ``--nested-noecho-root`` preconditions.
+
+        When the option is omitted this is a no-op and the rest of the run is
+        unchanged.  When present, any violated precondition prints an error
+        and exits with code 2 before any template is linted.
+        """
+        root_arg = self.config.nested_noecho_root
+        if not root_arg:
+            return
+
+        try:
+            templates = self.config.templates
+        except ValueError:
+            templates = None
+
+        error = validate_root_config(root_arg, templates)
+        if error:
+            print(f"cfn-lint: {error}", file=sys.stderr)
+            sys.exit(2)
+
     def run(self) -> Iterator[Match]:
         """
         Run the rules against the CloudFormation template and yield
@@ -315,6 +337,10 @@ class Runner:
             print(f"Configuration error: {e}")
             self.config.parser.print_help()
             sys.exit(1)
+
+        # The nested NoEcho audit has hard preconditions on DIR and the
+        # top-level template; violations are a usage error and exit 2.
+        self._validate_nested_noecho_root()
 
         if not self.config.templates and not self.config.deployment_files:
             if sys.stdin.isatty():

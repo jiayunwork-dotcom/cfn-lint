@@ -1,0 +1,133 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Fixture for the --nested-noecho-root E2025/W2025 audit.  It reuses the
+  nested-stack pattern of test/fixtures/templates/good/resources/cloudformation
+  and the NoEcho pattern of test/fixtures/templates/bad/noecho.yaml.
+Parameters:
+  TopSecret:
+    Type: String
+    NoEcho: true
+    Description: A sensitive top-level parameter
+  TopPlain:
+    Type: String
+    Default: plain-default-value
+    Description: A public top-level parameter
+Resources:
+  SecretFromTop:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./secret_child.yaml
+      Parameters:
+        SecretInput: !Ref TopSecret
+  OwnNoEchoChild:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./noecho_child.yaml
+  PlainChildA:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./plain_child.yaml
+      Parameters:
+        PlainInput: literal-passed-value-a
+  PlainChildB:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./plain_child.yaml
+      Parameters:
+        PlainInput: !Ref TopSecret
+  JoinStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./join_child.yaml
+  DeepStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./level1.yaml
+      Parameters:
+        DeepInput: !Ref TopSecret
+  UnknownUrlStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://example.com/nested/child.yaml
+  MissingFileStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./does_not_exist.yaml
+  OutsideStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ../nested_noecho_outside_child.yaml
+  CycleStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./template.yaml
+  TransformChildStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./transform_child.yaml
+  ConditionsChildStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./conditions_child.yaml
+  Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: nested-noecho-fixture-bucket
+Outputs:
+  OutDirectSecret:
+    Description: Direct Ref to a top-level NoEcho parameter
+    Value: !Ref TopSecret
+  OutDirectPublic:
+    Description: Direct Ref to a public top-level parameter
+    Value: !Ref TopPlain
+  OutTopNoEchoViaChild:
+    Description: Top NoEcho passed into a child and returned by a child output
+    Value: !GetAtt SecretFromTop.Outputs.SecretOut
+  OutChildOwnNoEcho:
+    Description: A child-declared NoEcho parameter with a Default
+    Value: !GetAtt OwnNoEchoChild.Outputs.SecretOut
+  OutInstanceA:
+    Description: Same child file, instance A gets a literal public value
+    Value: !GetAtt PlainChildA.Outputs.PlainOut
+  OutInstanceB:
+    Description: Same child file, instance B gets a top NoEcho Ref
+    Value: !GetAtt PlainChildB.Outputs.PlainOut
+  OutChildLiteral:
+    Description: A child output that is a plain string literal
+    Value: !GetAtt PlainChildA.Outputs.LiteralOut
+  OutJoinSensitiveAndUnknown:
+    Description: Join with a sensitive Ref and an unknown missing child output
+    Value: !Join
+      - "|"
+      - - !Ref TopPlain
+        - !Ref TopSecret
+        - !GetAtt MissingFileStack.Outputs.Nope
+  OutJoinPublic:
+    Description: Join of literals and a public parameter
+    Value: !Join [",", ["hello", !Ref TopPlain]]
+  OutJoinChild:
+    Description: Join traced inside a child output
+    Value: !GetAtt JoinStack.Outputs.Joined
+  OutDeep:
+    Description: Two levels of nested stacks with per-instance parameter passing
+    Value: !GetAtt DeepStack.Outputs.Level2Out
+  OutUnknownUrl:
+    Value: !GetAtt UnknownUrlStack.Outputs.Missing
+  OutMissingFile:
+    Value: !GetAtt MissingFileStack.Outputs.Missing
+  OutOutsideRoot:
+    Value: !GetAtt OutsideStack.Outputs.Missing
+  OutCycle:
+    Value: !GetAtt CycleStack.Outputs.Missing
+  OutTransformChild:
+    Value: !GetAtt TransformChildStack.Outputs.Missing
+  OutConditionsChild:
+    Value: !GetAtt ConditionsChildStack.Outputs.Missing
+  OutUnsupportedSub:
+    Value: !Sub "${TopSecret}"
+  OutMissingParam:
+    Value: !Ref DoesNotExist
+  OutMissingOutput:
+    Value: !GetAtt PlainChildA.Outputs.DoesNotExist
+  OutNonStackGetAtt:
+    Value: !GetAtt Bucket.Arn

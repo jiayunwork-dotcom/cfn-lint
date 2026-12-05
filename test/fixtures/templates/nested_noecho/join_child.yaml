@@ -1,0 +1,14 @@
+Parameters:
+  JoinParam:
+    Type: String
+    Default: join-default-literal
+Resources: {}
+Outputs:
+  Joined:
+    Description: A Join whose elements are traced individually
+    Value:
+      Fn::Join:
+        - ":"
+        - - prefix
+          - !Ref JoinParam
+          - suffix

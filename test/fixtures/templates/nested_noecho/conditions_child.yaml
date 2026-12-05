@@ -1,0 +1,3 @@
+Conditions:
+  AlwaysTrue: !Equals ["true", "true"]
+Resources: {}

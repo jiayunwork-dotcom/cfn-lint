@@ -11,6 +11,7 @@ from cfnlint._typing import RuleMatches
 from cfnlint.decode import decode
 from cfnlint.helpers import REGEX_DYN_REF
 from cfnlint.rules import CloudFormationLintRule, RuleMatch
+from cfnlint.rules.helpers.nested_noecho import NestedStackLoader
 from cfnlint.template.template import Template
 
 
@@ -30,6 +31,26 @@ class NestedStackParameters(CloudFormationLintRule):
         """Init"""
         super().__init__()
         self.resource_property_types.append("AWS::CloudFormation::Stack")
+        self._nested_noecho_root: str | None = None
+
+    def configure_run(self, config):
+        # When --nested-noecho-root is set E3043 shares the strict read
+        # cache of the E2025/W2025 nested stack analysis; otherwise the
+        # historical per-instance decode path is used unchanged.
+        self._nested_noecho_root = getattr(config, "nested_noecho_root", None)
+
+    def _shared_loader(self, cfn: Template) -> NestedStackLoader | None:
+        loader = getattr(cfn, "nested_noecho_loader", None)
+        if loader is not None:
+            return loader
+        if self._nested_noecho_root:
+            loader = NestedStackLoader(self._nested_noecho_root)
+            try:
+                cfn.nested_noecho_loader = loader  # type: ignore[attr-defined]
+            except Exception:  # pragma: no cover
+                pass
+            return loader
+        return None
 
     def __get_template_parameters(self, filename):
         try:
@@ -88,6 +109,7 @@ class NestedStackParameters(CloudFormationLintRule):
         """Check CloudFormation Properties"""
         matches = []
         resources = cfn.get_resources("AWS::CloudFormation::Stack")
+        loader = self._shared_loader(cfn)
         for resource_name, attributes in resources.items():
             properties = attributes.get("Properties", {})
             # when template is passed via cat (or equivalent filename is none)
@@ -101,7 +123,29 @@ class NestedStackParameters(CloudFormationLintRule):
                 for parameter_group in parameter_groups:
                     obj = parameter_group.get("Object")
                     template_url = obj.get("TemplateURL")
-                    if isinstance(template_url, str):
+                    template_parameters = obj.get("Parameters")
+                    nested_parameters = None
+
+                    if loader is not None:
+                        # Strict --nested-noecho-root resolution.  The read
+                        # content is shared with the E2025/W2025 analysis; any
+                        # unknown child stack instance is skipped entirely.
+                        declaring_dir = os.path.dirname(os.path.realpath(cfn.filename))
+                        top_real_path = os.path.realpath(cfn.filename)
+                        record = loader.resolve_template_url(
+                            declaring_dir=declaring_dir,
+                            template_url=template_url,
+                            ancestor_chain=(top_real_path,),
+                        )
+                        if (
+                            record is not None
+                            and record.usable
+                            and isinstance(record.template, dict)
+                        ):
+                            nested_parameters = record.template.get("Parameters", {})
+                        else:
+                            continue
+                    elif isinstance(template_url, str):
                         if not (
                             template_url.startswith("http://")
                             or template_url.startswith("https://")
@@ -115,22 +159,22 @@ class NestedStackParameters(CloudFormationLintRule):
                             nested_parameters = self.__get_template_parameters(
                                 template_path
                             )
-                            template_parameters = obj.get("Parameters")
-                            if isinstance(nested_parameters, dict) and isinstance(
-                                template_parameters, dict
-                            ):
-                                matches.extend(
-                                    self.__compare_objects(
-                                        template_parameters=template_parameters,
-                                        nested_parameters=nested_parameters,
-                                        path=[
-                                            "Resources",
-                                            resource_name,
-                                            "Properties",
-                                            "Parameters",
-                                        ],
-                                        scenario=parameter_group.get("Scenario"),
-                                    )
-                                )
+
+                    if isinstance(nested_parameters, dict) and isinstance(
+                        template_parameters, dict
+                    ):
+                        matches.extend(
+                            self.__compare_objects(
+                                template_parameters=template_parameters,
+                                nested_parameters=nested_parameters,
+                                path=[
+                                    "Resources",
+                                    resource_name,
+                                    "Properties",
+                                    "Parameters",
+                                ],
+                                scenario=parameter_group.get("Scenario"),
+                            )
+                        )
 
         return matches

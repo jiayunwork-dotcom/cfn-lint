@@ -1,0 +1,12 @@
+Parameters:
+  PlainInput:
+    Type: String
+    Default: default-plain-input
+Resources: {}
+Outputs:
+  PlainOut:
+    Description: The instance-passed plain parameter
+    Value: !Ref PlainInput
+  LiteralOut:
+    Description: A literal string output
+    Value: static-literal-output

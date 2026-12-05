@@ -1,0 +1,13 @@
+# Modeled on test/fixtures/templates/bad/noecho.yaml: a NoEcho parameter
+# whose default is a secret-looking literal.  The audit must flag the output
+# chain but never print this value in a finding message.
+Parameters:
+  NoEchoParam:
+    Type: String
+    Default: NoEchoWasEchoedFixtureSecret
+    NoEcho: true
+Resources: {}
+Outputs:
+  SecretOut:
+    Description: Echoes the child NoEcho parameter
+    Value: !Ref NoEchoParam

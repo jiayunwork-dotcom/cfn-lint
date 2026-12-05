@@ -14,6 +14,7 @@ from cfnlint.exceptions import InvalidRegionException
 from cfnlint.helpers import REGIONS
 from cfnlint.rules import Match, Rules
 from cfnlint.rules.errors import ParseError, TransformError
+from cfnlint.rules.helpers.nested_noecho import create_loader_for_cfn
 from cfnlint.template.template import Template
 
 LOGGER = logging.getLogger(__name__)
@@ -117,6 +118,9 @@ def _run_template(
 
     config.set_template_args(template)
     cfn = Template(filename, template, config.regions, config.parameters)
+    # When --nested-noecho-root is set this creates the per-run read-through
+    # cache shared by E2025/W2025 and E3043; otherwise it is a no-op.
+    create_loader_for_cfn(config, cfn)
     yield from _dedup(_run_template_per_config(cfn, config, rules))
 
 

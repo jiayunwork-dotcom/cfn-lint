@@ -1,0 +1,9 @@
+Parameters:
+  DeepInput:
+    Type: String
+    Description: Passed from the level-1 stack instance
+Resources: {}
+Outputs:
+  DeepOut:
+    Description: Echoes the deeply nested parameter
+    Value: !Ref DeepInput

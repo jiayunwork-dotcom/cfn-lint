@@ -1,0 +1,8 @@
+Parameters:
+  OutsideSecret:
+    Type: String
+    NoEcho: true
+Resources: {}
+Outputs:
+  Missing:
+    Value: !Ref OutsideSecret

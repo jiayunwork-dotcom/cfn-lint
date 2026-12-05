@@ -144,6 +144,10 @@
    "description": "Audit SQS dead-letter queue redrive policies for KmsMasterKeyId consistency",
    "type": "boolean"
   },
+  "nested_noecho_root": {
+   "description": "Root directory for the --nested-noecho-root NoEcho nested-stack output tracing",
+   "type": "string"
+  },
   "template_parameters": {
    "items": {
     "patternProperties": {
